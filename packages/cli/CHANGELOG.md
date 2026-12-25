@@ -1,3 +1,48 @@
+## 8.4.2
+
+### Patch Changes
+
+- 20a0a1a: `ultracite init` leaves a Husky `pre-commit` hook alone when it already runs `ultracite fix` outside Ultracite's `# ultracite` markers. It used to add its own section below, so every commit ran the fix twice. Lefthook and pre-commit configs already worked this way.
+- ac9dc94: `ultracite init` keeps more of the files it edits as you wrote them:
+  
+  - Agent hook files, such as `.claude/settings.json`, and `.gemini/settings.json` keep their tabs or indent width, and hook files keep their line endings.
+  - `.aider.conf.yml` keeps its list style, and long commands stay on one line.
+  - Lefthook, lint-staged and pre-commit YAML files with CRLF line endings keep them.
+  - A hooks file that holds something other than an object is left alone with a warning. It was overwritten before.
+  
+  It also no longer adds a second pre-commit hook beside one of your own that runs `ultracite fix`, warns that it couldn't add Ultracite to a CommonJS `lint-staged.config.cts` that already runs it, or refuses an `AGENTS.md` that links into a folder whose name starts with two dots.
+- cc07857: Add an opt-in `ultracite/oxlint/drizzle/js-plugins` preset, which runs [`eslint-plugin-drizzle`](https://orm.drizzle.team/docs/eslint-plugin) through Oxlint's JS plugin support (#907). Oxlint has no Drizzle rules of its own, so `ultracite/oxlint/drizzle` adds none. The new preset turns on the two rules the ESLint preset has, with the same options: `drizzle/enforce-delete-with-where` and `drizzle/enforce-update-with-where` report a `db.delete()` or `db.update()` with no `.where()`, which changes every row in the table.
+  
+  Pick `eslint-plugin-drizzle` in the JS plugins prompt, or pass it to `--js-plugins`:
+  
+  ```sh
+  npx ultracite init --linter oxlint --frameworks drizzle --js-plugins eslint-plugin-drizzle
+  ```
+  
+  The plugin requires `@typescript-eslint/utils` without listing it as a dependency ([drizzle-team/drizzle-orm#1910](https://github.com/drizzle-team/drizzle-orm/pull/1910)), and Oxlint can't load the plugin without it, so `init` and `upgrade` install both and `doctor` reports it when it's missing. On npm they also add an `overrides` entry that lets `@typescript-eslint/utils` install next to TypeScript 7. Bun and Vite+ run the preset too.
+- 7e1a36c: The Oxlint and ESLint core presets now turn on `preserve-caught-error`'s `requireCatchParameter` option, so a `catch` with no parameter that throws a new error is reported too. Before, `ultracite fix` deleted an unused `catch (error)` parameter, and the report that the original error was lost went away with it. To fix a new report, name the caught error and pass it on: `throw new Error("Invalid JSON", { cause: error })`. A `catch` with no parameter that doesn't throw is still allowed.
+  
+  Bun projects keep the rule without the option, because the version in `bun lint` reports every `catch` with no parameter.
+- c2b6d8b: Fixes for `ultracite init` and `ultracite upgrade`:
+  
+  - `init` works in a folder that has no `package.json` yet. It crashed before the package manager could create one.
+  - `upgrade` works from a subfolder of a Vite+ project. It now moves to the folder that has the `vite.config.ts` first, as it does for the other linters.
+  - `upgrade` looks for commands it has to update in every config file lint-staged and Lefthook read, such as `lint-staged.config.ts` and `lefthook.json`.
+  - When you move to Biome, the list of what `init` will remove includes the packages it installed for an Oxlint JS plugin.
+  - `package.json` and `biome.jsonc` files that start with a byte order mark can be updated.
+  - Oxlint, Oxfmt, ESLint and Prettier configs with CRLF line endings keep them. They ended up with a mix of both.
+  - `init` finds a parent Biome config in a folder whose name starts with two dots.
+- 61d6375: Agent hooks no longer hand SonarJS's reports to the agent. After an edit, `ultracite fix --hook` still formats the file, applies automatic fixes and passes on what the other rules report, but leaves out anything from `eslint-plugin-sonarjs`, which `ultracite/eslint/core` and the full `ultracite/oxlint/js-plugins` preset include. When SonarJS's reports are all that's left, the hook succeeds and says nothing. Run `ultracite check` yourself to see them. `ultracite fix --claude` and `ultracite fix --codex` still stop when SonarJS is configured.
+- 14c974f: SonarJS is now opt-in on ESLint. The `ultracite/eslint/core` and `ultracite/eslint/type-aware` presets no longer load `eslint-plugin-sonarjs`, and `init` no longer installs it. Its [license](https://github.com/SonarSource/SonarJS/blob/master/LICENSE.txt) restricts using AI on what it reports, and a coding agent that runs your linter reads those reports.
+  
+  - To keep its rules, install `eslint-plugin-sonarjs` and spread the new `ultracite/eslint/sonarjs` preset after core. If you use `ultracite/eslint/type-aware`, add `ultracite/eslint/sonarjs/type-aware` too. The rules and their settings are the same as before, except that the preset doesn't check inline scripts in HTML files.
+  - To go without, uninstall `eslint-plugin-sonarjs` and remove any `eslint-disable` comments that name a `sonarjs/` rule, since ESLint reports a rule it can't find as an error.
+  - If your ESLint config turns on or tunes a `sonarjs/` rule, ESLint stops with "could not find plugin" until you add the preset or remove the setting.
+  
+  `npx ultracite upgrade` tells you whether your project needs any of this, and `npx ultracite upgrade --claude` or `--codex` makes the changes. `ultracite fix --claude` and `--codex` now run on projects that use the ESLint core preset, and still stop when your config loads SonarJS.
+  
+  Oxlint, Bun, Vite+ and Biome projects aren't affected. Oxlint's `js-plugins` preset still includes SonarJS, and it was already opt-in.
+
 ## 8.4.1
 
 ### Patch Changes
